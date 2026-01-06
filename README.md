@@ -56,3 +56,10 @@ git clone https://github.com/Nedth9/sensei-kanji-practice.git
 cd sensei-kanji-practice
 pip install -r requirements.txt
 python main.py
+
+
+## Project status
+
+This project is stable and usable.
+Development is currently paused.
+Contributions are welcome.
