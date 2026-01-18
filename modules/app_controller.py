@@ -1,10 +1,13 @@
-# modules/app_controller.py
 import sys
 from PySide6.QtWidgets import QApplication, QStackedWidget
+
 from modules.windows.home_window import HomeWindow
 from modules.windows.lessons_window import LessonsWindow
 from modules.windows.mode_select_window import ModeSelectWindow
 from modules.windows.kanji_window import KanjiWindow
+
+from modules.kanji_card.visual_card import ViewMode, QuizMode
+
 
 class AppController:
     """Controlador central de la app usando QStackedWidget tipo SPA."""
@@ -16,23 +19,21 @@ class AppController:
         # Estado global
         self.current_level = None
         self.current_lesson = None
-        self.current_view_mode = None
-        self.current_quiz_mode = None
+        self.current_view_mode: ViewMode | None = None
+        self.current_quiz_mode: QuizMode | None = None
 
-        # Stack para "pestañas"
         self.stack = QStackedWidget()
 
-        # Ventanas
         self.home_window = HomeWindow()
         self.lessons_window = LessonsWindow(self.lesson_manager)
         self.mode_window = ModeSelectWindow()
         self.kanji_window = KanjiWindow(self.lesson_manager)
 
-        # Agregar al stack
         self.stack.addWidget(self.home_window)
         self.stack.addWidget(self.lessons_window)
         self.stack.addWidget(self.mode_window)
         self.stack.addWidget(self.kanji_window)
+
         self.stack.resize(800, 600)
         self.stack.show()
 
@@ -43,33 +44,41 @@ class AppController:
         sys.exit(self.app.exec())
 
     # ======================
-    # Conexión de señales internas
+    # Señales
     # ======================
+
     def _connect_signals(self):
-        # Navegación principal
         self.home_window.level_selected.connect(self.open_lessons)
         self.lessons_window.lesson_selected.connect(self.open_mode_select)
 
         self.mode_window.display_selected.connect(self.open_display_mode)
         self.mode_window.quiz_selected.connect(self.open_quiz_mode)
+
         self.mode_window.quiz_reading_selected.connect(self.set_quiz_reading)
         self.mode_window.quiz_kanji_selected.connect(self.set_quiz_kanji)
+        self.mode_window.quiz_writing_selected.connect(self.set_quiz_writing)
 
     # ======================
-    # Conexión de botones header/footer
+    # Header / Footer
     # ======================
+
     def _connect_header_footer(self):
-        # Home siempre vuelve a home
-        for window in [self.home_window, self.lessons_window, self.mode_window, self.kanji_window]:
+        for window in (
+            self.home_window,
+            self.lessons_window,
+            self.mode_window,
+            self.kanji_window,
+        ):
             window.home_clicked.connect(self.show_home)
-        # Back vuelve a la ventana anterior
+
         self.lessons_window.back_clicked.connect(self.show_home)
         self.mode_window.back_clicked.connect(self.back_to_lessons)
         self.kanji_window.back_clicked.connect(self.back_to_mode)
 
     # ======================
-    # Navegación entre "pestañas"
+    # Navegación
     # ======================
+
     def show_home(self):
         self.stack.setCurrentWidget(self.home_window)
 
@@ -84,24 +93,30 @@ class AppController:
         self.stack.setCurrentWidget(self.mode_window)
 
     def open_display_mode(self):
-        self.current_view_mode = "DISPLAY"
+        self.current_view_mode = ViewMode.DISPLAY
+        self.current_quiz_mode = None
         self._open_kanji_window()
 
     def open_quiz_mode(self):
-        self.current_view_mode = "QUIZ"
+        self.current_view_mode = ViewMode.QUIZ
         self.mode_window.show_quiz_options()
 
     def set_quiz_reading(self):
-        self.current_quiz_mode = "READING"
+        self.current_quiz_mode = QuizMode.READING
         self._open_kanji_window()
 
     def set_quiz_kanji(self):
-        self.current_quiz_mode = "KANJI"
+        self.current_quiz_mode = QuizMode.KANJI
+        self._open_kanji_window()
+
+    def set_quiz_writing(self):
+        self.current_quiz_mode = QuizMode.WRITING
         self._open_kanji_window()
 
     # ======================
-    # Funciones de retroceso
+    # Back
     # ======================
+
     def back_to_lessons(self):
         self.stack.setCurrentWidget(self.lessons_window)
 
@@ -111,6 +126,6 @@ class AppController:
     def _open_kanji_window(self):
         self.kanji_window.set_modes(
             view_mode=self.current_view_mode,
-            quiz_mode=self.current_quiz_mode
+            quiz_mode=self.current_quiz_mode,
         )
         self.stack.setCurrentWidget(self.kanji_window)

@@ -1,20 +1,24 @@
-# modules/windows/mode_select_window.py
-from PySide6.QtWidgets import QPushButton, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QPushButton, QLabel
 from PySide6.QtCore import Signal
 from modules.windows.base_window import BaseWindow
 
+
 class ModeSelectWindow(BaseWindow):
+    # Modos principales
     display_selected = Signal()
     quiz_selected = Signal()
+
+    # Modos de quiz
     quiz_reading_selected = Signal()
     quiz_kanji_selected = Signal()
+    quiz_writing_selected = Signal()
 
     def __init__(self):
         super().__init__(title="Modo de estudio")
         self.setup_ui()
 
     def setup_ui(self):
-        # Título en body
+        # Título
         title = QLabel("Selecciona modo")
         title.setStyleSheet("font-size: 20px; font-weight: bold;")
         self.body_layout.addWidget(title)
@@ -22,21 +26,35 @@ class ModeSelectWindow(BaseWindow):
         # Botones principales
         self.btn_display = QPushButton("Display")
         self.btn_quiz = QPushButton("Quiz")
+
         self.btn_display.clicked.connect(self.display_selected.emit)
-        self.btn_quiz.clicked.connect(self.quiz_selected.emit)
+        self.btn_quiz.clicked.connect(self._on_quiz_clicked)
+
         self.body_layout.addWidget(self.btn_display)
         self.body_layout.addWidget(self.btn_quiz)
 
-        # Botones de quiz ocultos
+        # Opciones de quiz (ocultas)
         self.btn_reading = QPushButton("Quiz: Lectura")
         self.btn_kanji = QPushButton("Quiz: Kanji")
+        self.btn_writing = QPushButton("Quiz: Escritura")
+
         self.btn_reading.clicked.connect(self.quiz_reading_selected.emit)
         self.btn_kanji.clicked.connect(self.quiz_kanji_selected.emit)
-        self.btn_reading.hide()
-        self.btn_kanji.hide()
-        self.body_layout.addWidget(self.btn_reading)
-        self.body_layout.addWidget(self.btn_kanji)
+        self.btn_writing.clicked.connect(self.quiz_writing_selected.emit)
+
+        for btn in (self.btn_reading, self.btn_kanji, self.btn_writing):
+            btn.hide()
+            self.body_layout.addWidget(btn)
+
+    # --------------------
+    # Helpers
+    # --------------------
+
+    def _on_quiz_clicked(self):
+        self.quiz_selected.emit()
+        self.show_quiz_options()
 
     def show_quiz_options(self):
         self.btn_reading.show()
         self.btn_kanji.show()
+        self.btn_writing.show()

@@ -1,5 +1,3 @@
-# modules/windows/kanji_window.py
-
 from PySide6.QtWidgets import (
     QScrollArea,
     QFrame,
@@ -10,7 +8,12 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Signal
 
 from modules.windows.base_window import BaseWindow
-from modules.kanji_card import KanjiCardWidget, ViewMode, QuizMode
+from modules.kanji_card.visual_card import (
+    KanjiCardWidget,
+    ViewMode,
+    QuizMode,
+)
+from modules.kanji_card.writing_card import KanjiWritingCardWidget
 
 
 class KanjiWindow(BaseWindow):
@@ -27,17 +30,15 @@ class KanjiWindow(BaseWindow):
         self.setup_ui()
 
     def setup_ui(self):
-        # --- Scroll para la tarjeta ---
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
 
         container = QFrame()
         self.card_layout = QVBoxLayout(container)
-        scroll.setWidget(container)
+        self.scroll.setWidget(container)
 
-        self.body_layout.addWidget(scroll)
+        self.body_layout.addWidget(self.scroll)
 
-        # --- Navegación y controles ---
         nav = QHBoxLayout()
 
         self.btn_prev = QPushButton("Anterior")
@@ -54,28 +55,29 @@ class KanjiWindow(BaseWindow):
 
         self.body_layout.addLayout(nav)
 
-        # Estado inicial
-        self.btn_flip.setVisible(False)
+        self._update_controls()
 
     # --------------------
-    # Control de modos
+    # Modos
     # --------------------
 
-    def set_modes(self, view_mode, quiz_mode=None):
-        self.view_mode = (
-            ViewMode.QUIZ if view_mode == "QUIZ" else ViewMode.DISPLAY
-        )
+    def set_modes(self, view_mode: ViewMode, quiz_mode: QuizMode | None = None):
+        self.view_mode = view_mode
 
-        if quiz_mode:
-            self.quiz_mode = (
-                QuizMode.READING if quiz_mode == "READING" else QuizMode.KANJI
-            )
+        if quiz_mode is not None:
+            self.quiz_mode = quiz_mode
 
-        self.btn_flip.setVisible(self.view_mode == ViewMode.QUIZ)
+        self._update_controls()
         self.show_current_kanji()
 
+    def _update_controls(self):
+        self.btn_flip.setVisible(
+            self.view_mode == ViewMode.QUIZ
+            and self.quiz_mode in (QuizMode.READING, QuizMode.KANJI)
+        )
+
     # --------------------
-    # Renderizado
+    # Render
     # --------------------
 
     def show_current_kanji(self):
@@ -86,12 +88,19 @@ class KanjiWindow(BaseWindow):
         if self.current_card:
             self.card_layout.removeWidget(self.current_card)
             self.current_card.deleteLater()
+            self.current_card = None
 
-        self.current_card = KanjiCardWidget(kanji)
-        self.current_card.set_view_mode(self.view_mode)
+        # Modo WRITING
+        if self.view_mode == ViewMode.QUIZ and self.quiz_mode == QuizMode.WRITING:
+            self.current_card = KanjiWritingCardWidget(kanji)
+            # Conectar la señal de respuesta
+            self.current_card.next_kanji_requested.connect(self.next_kanji)
+        else:
+            self.current_card = KanjiCardWidget(kanji)
+            self.current_card.set_view_mode(self.view_mode)
 
-        if self.view_mode == ViewMode.QUIZ:
-            self.current_card.set_quiz_mode(self.quiz_mode)
+            if self.view_mode == ViewMode.QUIZ:
+                self.current_card.set_quiz_mode(self.quiz_mode)
 
         self.card_layout.addWidget(self.current_card)
 
@@ -100,7 +109,11 @@ class KanjiWindow(BaseWindow):
     # --------------------
 
     def flip_card(self):
-        if self.current_card and self.view_mode == ViewMode.QUIZ:
+        if (
+            self.current_card
+            and self.view_mode == ViewMode.QUIZ
+            and self.quiz_mode in (QuizMode.READING, QuizMode.KANJI)
+        ):
             self.current_card.flip()
 
     def next_kanji(self):
