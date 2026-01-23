@@ -13,7 +13,9 @@ from modules.kanji_card.visual_card import (
     ViewMode,
     QuizMode,
 )
+from modules.kanji_card.enums import PracticeMode
 from modules.kanji_card.writing_card import KanjiWritingCardWidget
+from modules.kanji_card.drawing_card import KanjiDrawingCard
 
 
 class KanjiWindow(BaseWindow):
@@ -26,6 +28,7 @@ class KanjiWindow(BaseWindow):
         self.current_card = None
         self.view_mode = ViewMode.DISPLAY
         self.quiz_mode = QuizMode.READING
+        self.practice_mode = None
 
         self.setup_ui()
 
@@ -61,11 +64,15 @@ class KanjiWindow(BaseWindow):
     # Modos
     # --------------------
 
-    def set_modes(self, view_mode: ViewMode, quiz_mode: QuizMode | None = None):
+    def set_modes(
+        self,
+        view_mode: ViewMode,
+        quiz_mode: QuizMode | None = None,
+        practice_mode: PracticeMode | None = None,
+    ):
         self.view_mode = view_mode
-
-        if quiz_mode is not None:
-            self.quiz_mode = quiz_mode
+        self.quiz_mode = quiz_mode
+        self.practice_mode = practice_mode
 
         self._update_controls()
         self.show_current_kanji()
@@ -90,16 +97,28 @@ class KanjiWindow(BaseWindow):
             self.current_card.deleteLater()
             self.current_card = None
 
-        # Modo WRITING
-        if self.view_mode == ViewMode.QUIZ and self.quiz_mode == QuizMode.WRITING:
+        # PRACTICE MODE
+        if self.view_mode == ViewMode.PRACTICE:
+            if self.practice_mode == PracticeMode.DRAWING:
+                self.current_card = KanjiDrawingCard(kanji)
+                self.current_card.next_kanji_requested.connect(self.next_kanji)
+
+        # QUIZ: WRITING
+        elif self.view_mode == ViewMode.QUIZ and self.quiz_mode == QuizMode.WRITING:
             self.current_card = KanjiWritingCardWidget(kanji)
-            # Conectar la señal de respuesta
             self.current_card.next_kanji_requested.connect(self.next_kanji)
+
+        # QUIZ: DRAWING (legacy / compat)
+        elif self.view_mode == ViewMode.QUIZ and self.quiz_mode == QuizMode.DRAWING:
+            self.current_card = KanjiDrawingCard(kanji)
+            self.current_card.next_kanji_requested.connect(self.next_kanji)
+
+        # DISPLAY / QUIZ normal
         else:
             self.current_card = KanjiCardWidget(kanji)
             self.current_card.set_view_mode(self.view_mode)
 
-            if self.view_mode == ViewMode.QUIZ:
+            if self.view_mode == ViewMode.QUIZ and self.quiz_mode:
                 self.current_card.set_quiz_mode(self.quiz_mode)
 
         self.card_layout.addWidget(self.current_card)

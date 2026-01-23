@@ -1,41 +1,64 @@
 # modules/windows/home_window.py
-from PySide6.QtWidgets import QPushButton, QLabel, QScrollArea, QFrame, QVBoxLayout
-from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QPushButton,
+    QLabel,
+    QVBoxLayout,
+    QFrame,
+)
+from PySide6.QtCore import Signal, Qt
+
 from modules.windows.base_window import BaseWindow
 
-class HomeWindow(BaseWindow):
-    """Pantalla inicial: selección de nivel."""
 
-    level_selected = Signal(str)
+class HomeWindow(BaseWindow):
+    """Pantalla principal (hub)."""
+
+    study_selected = Signal()
+    search_selected = Signal()
 
     def __init__(self):
         super().__init__(title="Sensei")
         self.setup_ui()
 
     def setup_ui(self):
-        # Scroll dentro del body
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
         container = QFrame()
-        container_layout = QVBoxLayout(container)
-        scroll.setWidget(container)
-        self.body_layout.addWidget(scroll)
+        layout = QVBoxLayout(container)
+        layout.setAlignment(Qt.AlignCenter)
+        layout.setSpacing(20)
 
         # Título
-        title = QLabel("Selecciona un nivel")
-        title.setStyleSheet("font-size: 28px; font-weight: bold;")
-        container_layout.addWidget(title)
+        title = QLabel("Sensei")
+        title.setAlignment(Qt.AlignCenter)
+        title.setStyleSheet(
+            "font-size: 36px; font-weight: bold;"
+        )
 
-        # Niveles
-        levels = [
-            ("Básico", "BASIC"),
-            ("Intermedio", "INTERMEDIATE"),
-            ("Avanzado", "ADVANCED"),
-            ("Experto", "EXPERT"),
-        ]
+        subtitle = QLabel("Aprende kanji sin rodeos")
+        subtitle.setAlignment(Qt.AlignCenter)
+        subtitle.setStyleSheet(
+            "font-size: 16px; color: #aaa;"
+        )
 
-        for label, level_id in levels:
-            btn = QPushButton(label)
-            btn.setFixedHeight(48)
-            btn.clicked.connect(lambda _, l=level_id: self.level_selected.emit(l))
-            container_layout.addWidget(btn)
+        # Botones
+        btn_study = QPushButton("📚 Estudiar")
+        btn_search = QPushButton("🔍 Buscar Kanji")
+
+        for btn in (btn_study, btn_search):
+            btn.setFixedHeight(52)
+            btn.setStyleSheet("""
+                QPushButton {
+                    font-size: 18px;
+                    border-radius: 10px;
+                }
+            """)
+
+        btn_study.clicked.connect(self.study_selected.emit)
+        btn_search.clicked.connect(self.search_selected.emit)
+
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+        layout.addSpacing(20)
+        layout.addWidget(btn_study)
+        layout.addWidget(btn_search)
+
+        self.body_layout.addWidget(container)

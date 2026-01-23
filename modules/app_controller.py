@@ -2,11 +2,12 @@ import sys
 from PySide6.QtWidgets import QApplication, QStackedWidget
 
 from modules.windows.home_window import HomeWindow
+from modules.windows.level_window import LevelWindow
 from modules.windows.lessons_window import LessonsWindow
 from modules.windows.mode_select_window import ModeSelectWindow
 from modules.windows.kanji_window import KanjiWindow
 
-from modules.kanji_card.visual_card import ViewMode, QuizMode
+from modules.kanji_card.visual_card import ViewMode, QuizMode, PracticeMode
 
 
 class AppController:
@@ -21,20 +22,26 @@ class AppController:
         self.current_lesson = None
         self.current_view_mode: ViewMode | None = None
         self.current_quiz_mode: QuizMode | None = None
+        self.current_practice_mode: PracticeMode | None = None
 
         self.stack = QStackedWidget()
 
+        # Ventanas
         self.home_window = HomeWindow()
+        self.level_window = LevelWindow()
         self.lessons_window = LessonsWindow(self.lesson_manager)
         self.mode_window = ModeSelectWindow()
         self.kanji_window = KanjiWindow(self.lesson_manager)
 
+        # Orden IMPORTA
         self.stack.addWidget(self.home_window)
+        self.stack.addWidget(self.level_window)
         self.stack.addWidget(self.lessons_window)
         self.stack.addWidget(self.mode_window)
         self.stack.addWidget(self.kanji_window)
 
         self.stack.resize(800, 600)
+        self.stack.setCurrentWidget(self.home_window)
         self.stack.show()
 
         self._connect_signals()
@@ -48,11 +55,18 @@ class AppController:
     # ======================
 
     def _connect_signals(self):
-        self.home_window.level_selected.connect(self.open_lessons)
+        # Home
+        self.home_window.study_selected.connect(self.show_level)
+
+        # Flujo principal
+        self.level_window.level_selected.connect(self.open_lessons)
         self.lessons_window.lesson_selected.connect(self.open_mode_select)
 
         self.mode_window.display_selected.connect(self.open_display_mode)
+        self.mode_window.practice_selected.connect(self.open_practice_mode)
         self.mode_window.quiz_selected.connect(self.open_quiz_mode)
+
+        self.mode_window.practice_drawing_selected.connect(self.set_practice_drawing)
 
         self.mode_window.quiz_reading_selected.connect(self.set_quiz_reading)
         self.mode_window.quiz_kanji_selected.connect(self.set_quiz_kanji)
@@ -64,14 +78,15 @@ class AppController:
 
     def _connect_header_footer(self):
         for window in (
-            self.home_window,
+            self.level_window,
             self.lessons_window,
             self.mode_window,
             self.kanji_window,
         ):
             window.home_clicked.connect(self.show_home)
 
-        self.lessons_window.back_clicked.connect(self.show_home)
+        self.level_window.back_clicked.connect(self.show_home)
+        self.lessons_window.back_clicked.connect(self.show_level)
         self.mode_window.back_clicked.connect(self.back_to_lessons)
         self.kanji_window.back_clicked.connect(self.back_to_mode)
 
@@ -81,6 +96,9 @@ class AppController:
 
     def show_home(self):
         self.stack.setCurrentWidget(self.home_window)
+
+    def show_level(self):
+        self.stack.setCurrentWidget(self.level_window)
 
     def open_lessons(self, level):
         self.current_level = level
@@ -95,11 +113,18 @@ class AppController:
     def open_display_mode(self):
         self.current_view_mode = ViewMode.DISPLAY
         self.current_quiz_mode = None
+        self.current_practice_mode = None
         self._open_kanji_window()
 
     def open_quiz_mode(self):
         self.current_view_mode = ViewMode.QUIZ
+        self.current_practice_mode = None
         self.mode_window.show_quiz_options()
+
+    def open_practice_mode(self):
+        self.current_view_mode = ViewMode.PRACTICE
+        self.current_quiz_mode = None
+        self.mode_window.show_practice_options()
 
     def set_quiz_reading(self):
         self.current_quiz_mode = QuizMode.READING
@@ -111,6 +136,10 @@ class AppController:
 
     def set_quiz_writing(self):
         self.current_quiz_mode = QuizMode.WRITING
+        self._open_kanji_window()
+
+    def set_practice_drawing(self):
+        self.current_practice_mode = PracticeMode.DRAWING
         self._open_kanji_window()
 
     # ======================
@@ -127,5 +156,6 @@ class AppController:
         self.kanji_window.set_modes(
             view_mode=self.current_view_mode,
             quiz_mode=self.current_quiz_mode,
+            practice_mode=self.current_practice_mode,
         )
         self.stack.setCurrentWidget(self.kanji_window)
